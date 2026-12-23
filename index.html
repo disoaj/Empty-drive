@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>DriveVault — 複数Drive＆フォト統合ギャラリー</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0e1522;
+      --panel-2: #141e30;
+      --line: rgba(148, 163, 184, 0.16);
+      --text: #e6edf7;
+      --muted: #8fa1bd;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: radial-gradient(circle at 15% 0%, #13223b 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(9, 13, 22, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.02em; }
+    .brand-badge {
+      width: 32px; height: 32px; border-radius: 10px;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #06101d; font-weight: 800;
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; }
+    .search {
+      min-width: 180px; flex: 1; max-width: 300px;
+      padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--panel);
+    }
+    .btn {
+      padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--panel-2);
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { border-color: rgba(56, 189, 248, 0.5); }
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border: none; color: #fff; font-weight: 600;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: calc(100vh - 60px);
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--line); }
+    }
+    .sidebar {
+      padding: 14px;
+      background: rgba(14, 21, 34, 0.72);
+      border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .sec-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px;
+      border: 1px solid transparent; background: transparent; cursor: pointer;
+    }
+    .nav-btn.active { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.35); }
+    .acc-card {
+      padding: 8px 10px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--line);
+      margin-bottom: 6px; font-size: 13px;
+    }
+    .acc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .bar { height: 5px; border-radius: 99px; background: rgba(148, 163, 184, 0.18); overflow: hidden; margin-top: 6px; }
+    .bar > i { display: block; height: 100%; background: var(--accent); }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      padding: 4px 9px; border-radius: 999px; font-size: 12px;
+      border: 1px solid var(--line); background: var(--panel); cursor: pointer;
+    }
+    .tag.active { background: rgba(129, 140, 248, 0.25); border-color: var(--accent-2); }
+    .main { padding: 16px; }
+    .subbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+      overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
+    }
+    .card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .thumb {
+      position: relative; aspect-ratio: 16 / 10;
+      background: #0b1220; display: grid; place-items: center;
+      font-size: 13px; color: var(--muted); overflow: hidden;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge {
+      position: absolute; top: 8px; left: 8px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(7, 11, 18, 0.82); border: 1px solid var(--line);
+    }
+    .fav-btn {
+      position: absolute; top: 8px; right: 8px;
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid var(--line); background: rgba(7, 11, 18, 0.75);
+      cursor: pointer;
+    }
+    .card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .title { font-size: 14px; font-weight: 600; word-break: break-all; }
+    .meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+    .list .card { flex-direction: row; align-items: center; }
+    .list .thumb { width: 96px; min-width: 96px; aspect-ratio: 4 / 3; }
+    .list .card-body { flex: 1; }
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(3, 6, 12, 0.76); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 560px; max-height: 88vh; overflow: auto;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+    }
+    .modal h3 { margin: 0 0 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+    .field input, .field select, .field textarea {
+      padding: 8px 10px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--bg);
+    }
+    .picker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .picker-item {
+      border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+      background: var(--bg); cursor: pointer; text-align: left; font-size: 12px;
+    }
+    .picker-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">DV</div>
+      <div>
+        <div>DriveVault</div>
+        <div class="muted">複数Drive × フォトPicker 統合（ローカル保存）</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input id="searchInput" class="search" type="search" placeholder="ファイル・タグ・アカウント検索" />
+      <button class="btn primary" id="openPickerBtn">フォトから取り込む</button>
+      <button class="btn" id="openAddItemBtn">+ 追加</button>
+      <button class="btn" id="openAddAccBtn">+ アカウント</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div>
+        <div class="sec-title">フォルダ</div>
+        <div class="nav-list" id="folderList"></div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <input id="newFolderInput" type="text" placeholder="新規フォルダ名" style="flex:1; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); font-size:12px;" />
+          <button class="btn" id="addFolderBtn" style="padding:6px 10px; font-size:12px;">追加</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">Googleアカウント</div>
+        <div id="accountList"></div>
+      </div>
+
+      <div>
+        <div class="sec-title">タグ</div>
+        <div class="tags" id="tagList"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="subbar">
+        <div class="tabs" id="sourceTabs">
+          <button class="tag active" data-source="all">すべて</button>
+          <button class="tag" data-source="drive">Google Drive</button>
+          <button class="tag" data-source="photos">Googleフォト</button>
+          <button class="tag" data-source="link">外部リンク</button>
+          <button class="tag" data-source="fav">お気に入り</button>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <select id="sortSelect" class="btn">
+            <option value="new">新しい順</option>
+            <option value="name">名前順</option>
+            <option value="account">アカウント順</option>
+          </select>
+          <button class="btn" id="toggleViewBtn">リスト表示</button>
+        </div>
+      </div>
+      <div id="mediaContainer" class="grid"></div>
+    </main>
+  </div>
+
+  <!-- Google Photos Picker モーダル -->
+  <div class="modal-bg" id="pickerModal">
+    <div class="modal">
+      <h3>Googleフォトから取り込む（Picker風）</h3>
+      <p class="muted">全自動取得ではなく、選んだ写真・動画だけを取り込みます。</p>
+      <div class="picker-grid" id="pickerGrid"></div>
+      <div class="field">
+        <label>保存先フォルダ</label>
+        <select id="pickerFolder"></select>
+      </div>
+      <div class="field">
+        <label>付与するタグ（カンマ区切り）</label>
+        <input id="pickerTags" type="text" value="推し活, 保存版" />
+      </div>
+      <div class="row-actions">
+        <button class="btn" data-close="pickerModal">キャンセル</button>
+        <button class="btn primary" id="confirmPickerBtn">選択分を取り込む</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- アカウント追加モーダル -->
+  <div class="modal-bg" id="accModal">
+    <div class="modal">
+      <h3>Googleアカウントを追加</h3>
+      <div class="field">
+        <label>表示名</label>
+        <input id="accName" type="text" placeholder="例：サブ垢3（ライブ用）" />
+      </div>
+      <div class="field">
+        <label>メールアドレス</label>
+        <input id="accEmail" type="email" placeholder="example@gmail.com" />
+      </div>
+      <div class="field">
+        <label>カラー</label>
+        <select id="accColor">
+          <option value="#38bdf8">シアン</option>
+          <option value="#818cf8">インディゴ</option>
+          <option value="#34d399">エメラルド</option>
+          <option value="#f472b6">ピンク</option>
+        </select>
+      </div>
+      <div class="row-actions">
+        <button class="btn" data-close="accModal">キャンセル</button>
+        <button class="btn primary" id="saveAccBtn">追加する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- アイテム追加・編集モーダル -->
+  <div class="modal-bg" id="itemModal">
+    <div class="modal">
+      <h3 id="itemModalTitle">アイテムを追加</h3>
+      <input type="hidden" id="editItemId" />
+      <div class="field">
+        <label>タイトル</label>
+        <input id="itemTitle" type="text" placeholder="例：メイキング映像.mp4" />
+      </div>
+      <div class="field">
+        <label>種別</label>
+        <select id="itemSource">
+          <option value="drive">Google Drive</option>
+          <option value="photos">Googleフォト</option>
+          <option value="link">外部リンク（TeraBox等）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>アカウント</label>
+        <select id="itemAccount"></select>
+      </div>
+      <div class="field">
+        <label>フォルダ</label>
+        <select id="itemFolder"></select>
+      </div>
+      <div class="field">
+        <label>タグ（カンマ区切り）</label>
+        <input id="itemTags" type="text" placeholder="動画, 候補" />
+      </div>
+      <div class="field">
+        <label>共有URL / メモ（任意）</label>
+        <input id="itemUrl" type="text" placeholder="https://..." />
+      </div>
+      <div class="row-actions">
+        <button class="btn" id="deleteItemBtn" style="margin-right:auto; color:var(--danger); display:none;">削除</button>
+        <button class="btn" data-close="itemModal">キャンセル</button>
+        <button class="btn primary" id="saveItemBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "drivevault_state_v1";
+    const PICKER_SAMPLES = [
+      { id: "p1", title: "リハ風景_01.mp4", kind: "動画" },
+      { id: "p2", title: "ステージ照明.jpg", kind: "画像" },
+      { id: "p3", title: "グッズ集合.jpg", kind: "画像" },
+      { id: "p4", title: "MCダイジェスト.mp4", kind: "動画" },
+      { id: "p5", title: "パンフ表紙.png", kind: "画像" },
+      { id: "p6", title: "移動ログ.mp4", kind: "動画" }
+    ];
+
+    const DEFAULT_STATE = {
+      accounts: [
+        { id: "a1", name: "メイン垢", email: "main@gmail.com", color: "#38bdf8", usedGb: 11.4, totalGb: 15 },
+        { id: "a2", name: "サブ垢1（動画）", email: "sub1@gmail.com", color: "#818cf8", usedGb: 7.2, totalGb: 15 },
+        { id: "a3", name: "サブ垢2（推し活）", email: "sub2@gmail.com", color: "#34d399", usedGb: 4.8, totalGb: 15 }
+      ],
+      folders: ["すべて", "動画ストック", "画像・スクショ", "共有リンク"],
+      items: [
+        { id: "m1", title: "ライブ切り抜き_高画質.mp4", source: "drive", accountId: "a2", folder: "動画ストック", tags: ["動画", "保存版"], fav: true, date: 3, url: "" },
+        { id: "m2", title: "衣装メモ_比較.png", source: "drive", accountId: "a1", folder: "画像・スクショ", tags: ["比較"], fav: false, date: 2, url: "" },
+        { id: "m3", title: "バックアップ共有メモ", source: "link", accountId: "a3", folder: "共有リンク", tags: ["外部"], fav: false, date: 1, url: "https://example.com" }
+      ],
+      filterFolder: "すべて",
+      filterSource: "all",
+      filterTag: "",
+      search: "",
+      sort: "new",
+      view: "grid"
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULT_STATE, ...JSON.parse(raw) } : structuredClone(DEFAULT_STATE);
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+    let state = loadState();
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const accMap = () => Object.fromEntries(state.accounts.map((a) => [a.id, a]));
+
+    function render() {
+      const amap = accMap();
+      // フォルダ
+      $("folderList").innerHTML = state.folders.map((f) => {
+        const count = f === "すべて" ? state.items.length : state.items.filter((i) => i.folder === f).length;
+        return `<button class="nav-btn ${state.filterFolder === f ? "active" : ""}" data-folder="${f}"><span>${f}</span><span class="muted">${count}</span></button>`;
+      }).join("");
+
+      // アカウント
+      $("accountList").innerHTML = state.accounts.map((a) => {
+        const pct = Math.min(100, Math.round((a.usedGb / a.totalGb) * 100));
+        return `<div class="acc-card">
+          <div class="acc-top"><span><i class="dot" style="background:${a.color}"></i>${a.name}</span><span class="muted">${a.usedGb}/${a.totalGb}GB</span></div>
+          <div class="bar"><i style="width:${pct}%; background:${a.color}"></i></div>
+        </div>`;
+      }).join("");
+
+      // タグ
+      const tags = [...new Set(state.items.flatMap((i) => i.tags || []))];
+      $("tagList").innerHTML = tags.map((t) =>
+        `<button class="tag ${state.filterTag === t ? "active" : ""}" data-tag="${t}">#${t}</button>`
+      ).join("") || `<span class="muted">タグなし</span>`;
+
+      // フィルタ＆ソート
+      const q = state.search.trim().toLowerCase();
+      let list = state.items.filter((item) => {
+        if (state.filterFolder !== "すべて" && item.folder !== state.filterFolder) return false;
+        if (state.filterSource === "fav" && !item.fav) return false;
+        if (!["all", "fav"].includes(state.filterSource) && item.source !== state.filterSource) return false;
+        if (state.filterTag && !(item.tags || []).includes(state.filterTag)) return false;
+        if (q) {
+          const accName = (amap[item.accountId]?.name || "").toLowerCase();
+          const hit = item.title.toLowerCase().includes(q) || accName.includes(q) || (item.tags || []).some((t) => t.toLowerCase().includes(q));
+          if (!hit) return false;
+        }
+        return true;
+      });
+      if (state.sort === "name") list.sort((a, b) => a.title.localeCompare(b.title, "ja"));
+      else if (state.sort === "account") list.sort((a, b) => (amap[a.accountId]?.name || "").localeCompare(amap[b.accountId]?.name || "", "ja"));
+      else list.sort((a, b) => b.date - a.date);
+
+      const container = $("mediaContainer");
+      container.className = state.view;
+      if (!list.length) {
+        container.innerHTML = `<p class="muted">該当するアイテムがありません。「フォトから取り込む」か「+ 追加」で増やせます。</p>`;
+        return;
+      }
+      const sourceLabel = { drive: "Drive", photos: "フォト", link: "リンク" };
+      container.innerHTML = list.map((item) => {
+        const acc = amap[item.accountId] || { name: "未設定", color: "#94a3b8" };
+        return `<article class="card" data-edit="${item.id}">
+          <div class="thumb">
+            <span class="badge"><i class="dot" style="background:${acc.color}"></i>${sourceLabel[item.source] || item.source}</span>
+            <button class="fav-btn" data-fav="${item.id}" title="お気に入り">${item.fav ? "★" : "☆"}</button>
+            <span>${item.title.split(".").pop().toUpperCase().slice(0, 6)}</span>
+          </div>
+          <div class="card-body">
+            <div class="title">${item.title}</div>
+            <div class="meta"><span>${acc.name}</span><span>${item.folder}</span></div>
+            <div class="tags">${(item.tags || []).map((t) => `<span class="tag">#${t}</span>`).join("")}</div>
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    function openModal(id) { $(id).classList.add("open"); }
+    function closeModal(id) { $(id).classList.remove("open"); }
+    document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeModal(b.dataset.close)));
+
+    $("searchInput").addEventListener("input", (e) => { state.search = e.target.value; render(); });
+    $("sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
+    $("toggleViewBtn").addEventListener("click", (e) => {
+      state.view = state.view === "grid" ? "list" : "grid";
+      e.target.textContent = state.view === "grid" ? "リスト表示" : "グリッド表示";
+      render();
+    });
+    $("sourceTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-source]");
+      if (!btn) return;
+      state.filterSource = btn.dataset.source;
+      document.querySelectorAll("#sourceTabs .tag").forEach((t) => t.classList.toggle("active", t === btn));
+      render();
+    });
+    $("folderList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-folder]");
+      if (!btn) return;
+      state.filterFolder = btn.dataset.folder;
+      render();
+    });
+    $("tagList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tag]");
+      if (!btn) return;
+      state.filterTag = state.filterTag === btn.dataset.tag ? "" : btn.dataset.tag;
+      render();
+    });
+    $("addFolderBtn").addEventListener("click", () => {
+      const name = $("newFolderInput").value.trim();
+      if (!name || state.folders.includes(name)) return;
+      state.folders.push(name);
+      $("newFolderInput").value = "";
+      saveState(); render();
+    });
+
+    // Picker
+    let selectedPicker = new Set(["p1"]);
+    $("openPickerBtn").addEventListener("click", () => {
+      $("pickerFolder").innerHTML = state.folders.filter((f) => f !== "すべて").map((f) => `<option value="${f}">${f}</option>`).join("");
+      $("pickerGrid").innerHTML = PICKER_SAMPLES.map((p) =>
+        `<div class="picker-item ${selectedPicker.has(p.id) ? "selected" : ""}" data-pid="${p.id}"><div><strong>${p.kind}</strong></div><div>${p.title}</div></div>`
+      ).join("");
+      openModal("pickerModal");
+    });
+    $("pickerGrid").addEventListener("click", (e) => {
+      const el = e.target.closest("[data-pid]");
+      if (!el) return;
+      const id = el.dataset.pid;
+      if (selectedPicker.has(id)) selectedPicker.delete(id); else selectedPicker.add(id);
+      el.classList.toggle("selected", selectedPicker.has(id));
+    });
+    $("confirmPickerBtn").addEventListener("click", () => {
+      const folder = $("pickerFolder").value || "画像・スクショ";
+      const tags = $("pickerTags").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const baseAcc = state.accounts[0]?.id || "a1";
+      PICKER_SAMPLES.filter((p) => selectedPicker.has(p.id)).forEach((p, idx) => {
+        state.items.push({
+          id: "imp_" + Date.now() + "_" + idx,
+          title: p.title, source: "photos", accountId: baseAcc, folder, tags, fav: false, date: Date.now() + idx, url: ""
+        });
+      });
+      saveState(); closeModal("pickerModal"); render();
+    });
+
+    // アカウント追加
+    $("openAddAccBtn").addEventListener("click", () => openModal("accModal"));
+    $("saveAccBtn").addEventListener("click", () => {
+      const name = $("accName").value.trim();
+      const email = $("accEmail").value.trim() || "sub@gmail.com";
+      if (!name) return;
+      state.accounts.push({ id: "a_" + Date.now(), name, email, color: $("accColor").value, usedGb: 0.5, totalGb: 15 });
+      $("accName").value = ""; $("accEmail").value = "";
+      saveState(); closeModal("accModal"); render();
+    });
+
+    // 追加・編集
+    function fillItemSelects(item) {
+      $("itemAccount").innerHTML = state.accounts.map((a) => `<option value="${a.id}">${a.name}</option>`).join("");
+      $("itemFolder").innerHTML = state.folders.filter((f) => f !== "すべて").map((f) => `<option value="${f}">${f}</option>`).join("");
+      if (item) {
+        $("itemModalTitle").textContent = "アイテムを編集";
+        $("editItemId").value = item.id;
+        $("itemTitle").value = item.title;
+        $("itemSource").value = item.source;
+        $("itemAccount").value = item.accountId;
+        $("itemFolder").value = item.folder;
+        $("itemTags").value = (item.tags || []).join(", ");
+        $("itemUrl").value = item.url || "";
+        $("deleteItemBtn").style.display = "inline-block";
+      } else {
+        $("itemModalTitle").textContent = "アイテムを追加";
+        $("editItemId").value = "";
+        $("itemTitle").value = "";
+        $("itemSource").value = "drive";
+        $("itemTags").value = "";
+        $("itemUrl").value = "";
+        $("deleteItemBtn").style.display = "none";
+      }
+    }
+    $("openAddItemBtn").addEventListener("click", () => { fillItemSelects(null); openModal("itemModal"); });
+    $("mediaContainer").addEventListener("click", (e) => {
+      const favBtn = e.target.closest("[data-fav]");
+      if (favBtn) {
+        e.stopPropagation();
+        const item = state.items.find((i) => i.id === favBtn.dataset.fav);
+        if (item) { item.fav = !item.fav; saveState(); render(); }
+        return;
+      }
+      const card = e.target.closest("[data-edit]");
+      if (!card) return;
+      const item = state.items.find((i) => i.id === card.dataset.edit);
+      if (item) { fillItemSelects(item); openModal("itemModal"); }
+    });
+    $("saveItemBtn").addEventListener("click", () => {
+      const title = $("itemTitle").value.trim();
+      if (!title) return;
+      const tags = $("itemTags").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const id = $("editItemId").value;
+      const payload = {
+        title,
+        source: $("itemSource").value,
+        accountId: $("itemAccount").value,
+        folder: $("itemFolder").value,
+        tags,
+        url: $("itemUrl").value.trim()
+      };
+      if (id) {
+        const idx = state.items.findIndex((i) => i.id === id);
+        if (idx >= 0) state.items[idx] = { ...state.items[idx], ...payload };
+      } else {
+        state.items.push({ id: "m_" + Date.now(), ...payload, fav: false, date: Date.now() });
+      }
+      saveState(); closeModal("itemModal"); render();
+    });
+    $("deleteItemBtn").addEventListener("click", () => {
+      const id = $("editItemId").value;
+      state.items = state.items.filter((i) => i.id !== id);
+      saveState(); closeModal("itemModal"); render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
